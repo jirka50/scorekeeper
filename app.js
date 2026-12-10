@@ -431,13 +431,17 @@ function defView(){const L=defL(),n=innCount();let i=ui.defInn||Math.min(S.innin
 /* ----- obrana klepáním na hřiště: klepni na pozici, pak na dítě ----- */
 const DFXY={1:[50,49],2:[50,77],3:[86,53],4:[69,31],5:[14,53],6:[31,31],7:[20,10],8:[50,2],9:[80,10]},DFL={1:'P',2:'C',3:'1B',4:'2B',5:'3B',6:'SS',7:'LF',8:'CF',9:'RF'};
 function defNm(num){const t=defTeam(),n=t===ours()?rname(num):'';const f=String(n||'').trim().split(/\s+/)[0];return anon(num)?'P'+String(num).slice(1):noNum(num)?(f||'–'):'#'+num+(f?' '+f:'')}
+/* fotka hráče na dlaždici obrany (jen náš tým; obrana je jen pro zapisovatele a trenéry) */
+const defPhoto=n=>{if(!n||defTeam()!==ours())return'';const p=R.players.find(x=>x.num===n);return p&&p.photo&&/^data:image\//.test(p.photo)?p.photo:''};
+const phCls=n=>defPhoto(n)?' ph':'',phSt=n=>{const u=defPhoto(n);return u?`;background-image:url('${u}')`:''};
 function defTile(n){if(!n)return'<span class="dn">–</span>';const t=defTeam(),f=String((t===ours()?rname(n):'')||'').trim().split(/\s+/)[0];
+  if(defPhoto(n)&&!anon(n))return `<span class="cap">${noNum(n)?'':`<span class="dnum">#${esc(n)}</span>`}${f?`<span class="dn">${esc(f)}</span>`:''}</span>`;
   return anon(n)?`<span class="dn">P${esc(String(n).slice(1))}</span>`:noNum(n)?`<span class="dn">${esc(f||'–')}</span>`:`<span class="dnum">#${esc(n)}</span>${f?`<span class="dn">${esc(f)}</span>`:''}`}
 function defField(d,L){const at={},ex=[],bn=[];L.forEach(n=>{const p=d[n];if(p&&DFL[p])at[p]=n;else if(p==='10')ex.push(n);else bn.push(n)});
   const OFF=offPos(),pos=Object.keys(DFL).filter(p=>!OFF.has(p)||at[p]);
   const PICK=ui.dpos?dPick(d,L,at):'';
   let h=`<div class="dfield"><svg viewBox="0 0 400 336" preserveAspectRatio="none" aria-hidden="true"><path d="M200 300 L40 150 A226 226 0 0 1 360 150 Z" class="dfan"/><polygon points="200,290 290,205 200,120 110,205" class="din"/></svg>
-    ${pos.filter(p=>+p<7).map(p=>`<button class="dpos ${ui.dpos===p?'on':''} ${at[p]?'':'empty'}" style="left:${DFXY[p][0]}%;top:${DFXY[p][1]}%" data-act="dpos" data-v="${p}"><b>${DFL[p]}</b>${defTile(at[p])}</button>`).join('')}
+    ${pos.filter(p=>+p<7).map(p=>`<button class="dpos ${ui.dpos===p?'on':''} ${at[p]?'':'empty'}${phCls(at[p])}" style="left:${DFXY[p][0]}%;top:${DFXY[p][1]}%${phSt(at[p])}" data-act="dpos" data-v="${p}"><b>${DFL[p]}</b>${defTile(at[p])}</button>`).join('')}
     ${ofTiles(at,ex,OFF)}</div>
     ${PICK}<div class="dmore"><button class="dchip ${ui.dpos==='10'?'on':''}" data-act="dpos" data-v="10"><b>Další zadák</b> ${ex.length?esc(ex.map(defNm).join(', ')):'–'}</button><button class="dchip ${ui.dpos==='B'?'on':''}" data-act="dpos" data-v="B"><b>Lavička / bez pozice</b> ${bn.length?esc(bn.map(defNm).join(', ')):'–'}</button></div>`;
   if(!ui.dpos)h+='<p class="next" style="margin:0">Klepni na pozici na hřišti a pak vyber dítě. Kdo na ní byl, dostane místo vybraného dítěte.</p>';
@@ -446,7 +450,7 @@ function defField(d,L){const at={},ex=[],bn=[];L.forEach(n=>{const p=d[n];if(p&&
 function ofTiles(at,ex,OFF){OFF=OFF||new Set();const sh=p=>!OFF.has(p)||at[p],mid=ex.map(n=>['10',n]);if(sh('8'))mid.splice(Math.floor(mid.length/2),0,['8',at['8']]);const of=[...(sh('7')?[['7',at['7']]]:[]),...mid,...(sh('9')?[['9',at['9']]]:[])],k=of.length,st=k>=5;
   const x0=st?40:66,w=st?320:268;
   return of.map(([p,n],i)=>{const x=k>1?x0+i*w/(k-1):200,y=1+26*Math.pow((x-200)/(w/2),2);
-    return `<button class="dpos ${st?'sm':''} ${ui.dpos===p&&p!=='10'?'on':''} ${n?'':'empty'}" style="left:${(x/4).toFixed(1)}%;top:${(y/3.36).toFixed(1)}%" data-act="dpos" data-v="${p}"><b>${p==='10'?'OF':DFL[p]}</b>${defTile(n)}</button>`}).join('')}
+    return `<button class="dpos ${st?'sm':''} ${ui.dpos===p&&p!=='10'?'on':''} ${n?'':'empty'}${phCls(n)}" style="left:${(x/4).toFixed(1)}%;top:${(y/3.36).toFixed(1)}%${phSt(n)}" data-act="dpos" data-v="${p}"><b>${p==='10'?'OF':DFL[p]}</b>${defTile(n)}</button>`}).join('')}
 function dPick(d,L,at){return `<div class="dpick"><div class="label">Kdo bude ${ui.dpos==='B'?'na lavičce':ui.dpos==='10'?'další zadák':'na pozici '+DFL[ui.dpos]}?</div><div class="plist">${L.map(n=>`<button class="pchip pick ${d[n]===ui.dpos?'cur':''}" data-act="dput" data-v="${esc(n)}"><b>${esc(defNm(n))}</b>${d[n]?' <small>'+esc(d[n]==='B'?'lavička':d[n]==='10'?'další zadák':DFL[d[n]]||'')+'</small>':''}</button>`).join('')}${DFL[ui.dpos]&&at[ui.dpos]?`<button class="pchip pick" data-act="dput" data-v="">nikdo</button>`:''}<button class="ghost" data-act="dpos" data-v="">Zavřít</button></div></div>`}
 function defPut(num){const p=ui.dpos,d=defOf(ui.defInn);if(!p)return;snap();
   if(!num){Object.keys(d).forEach(k=>{if(d[k]===p)delete d[k]})}
@@ -1379,7 +1383,7 @@ const HELP=[
 <li><b>⇄</b> vystřídá hráče na tomto místě v pořadí, <b>×</b> ho z pořadí odebere. Dole přidáš dítě ze soupisky.</li>
 <li>U soupeře stačí čísla dresů. Uloženou soupisku soupeře vybereš jedním klepnutím (menu Soupeři).</li></ul><div class="hshots">${shot('lineup','Lineup: pálkařské pořadí',720,1403)}</div>
 <h3>Obrana</h3><ul>
-<li>Nahoře vyber směnu. Klepni na pozici na hřišti a pod hřištěm vyber dítě. Kdo na pozici byl, dostane místo vybraného dítěte.</li>
+<li>Nahoře vyber směnu. Klepni na pozici na hřišti a pod hřištěm vyber dítě. Kdo na pozici byl, dostane místo vybraného dítěte. Dítě s fotkou (přidáš ji na kartě hráče) má na dlaždici svou fotku, vidí ji jen zapisovatelé a trenéři.</li>
 <li><b>Férově od 1. směny</b> rozdělí pozice na tuto a další směny: nikdo nehraje stejné místo dvakrát po sobě, každý se vystřídá ve vnitřním i vnějším poli a bere se ohled na celou sezónu. <b>Podle pořadí</b> posune každého na pozici hráče před ním. <b>Vymazat</b> obranu směny vyprázdní.</li>
 <li>Při víc než 9 dětech jde další dítě jako <b>další zadák</b> do zadního pole. V režimu tee se catcher standardně nehraje a místo něj je další zadák. Když ho chceš, odškrtni C v Pravidlech zápasu → Neobsazené pozice.</li>
 <li><b>Upravit seznamem</b> nabídne pozice jako seznam u každého dítěte.</li>
@@ -1485,7 +1489,7 @@ function guestBlock(w){const inWiz=w===ui.wiz;const others=TEAMS.list.filter(t=>
   ${w.gcol!=null?(()=>{const gp=rosterOfTeam(w.gt).players.find(p=>p.num===w.gcol),cl=R.players.find(p=>p.num===w.gcol);return gp?`<div class="next">Číslo ${esc(numTxt(gp.num))} už má ${esc(dn(cl)||'hráč z této soupisky')}. Zadej jiné číslo pro ${esc(dn(gp))}:</div>
   <div class="addrow"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" id="wgnum" placeholder="Č." aria-label="Číslo pro tento zápas" style="max-width:76px"><button class="solid" data-act="wgaddn">Přidat</button><button class="ghost" data-act="wgcan">Zrušit</button></div>`:''})():''}
   <p class="next" style="margin:0">Hostující hráč se přidá do soupisky s označením „host“ a do dalších zápasů se sám nezaškrtává. Ze soupisky ho kdykoli odebereš křížkem.</p></details>`}
-function guestAdd(gp,num){const w=gState();if(!gp)return;const p={num,name:gp.name||'',host:w.gt};if(gp.nick)p.nick=gp.nick;if(num!==gp.num)p.hnum=gp.num;
+function guestAdd(gp,num){const w=gState();if(!gp)return;const p={num,name:gp.name||'',host:w.gt};if(gp.nick)p.nick=gp.nick;if(gp.photo)p.photo=gp.photo;if(num!==gp.num)p.hnum=gp.num;
   const a=w===ui.wiz?null:attList();R.players.push(p);saveR();if(a){S.att=[...new Set([...a,num])];save()}else w.att=[...new Set([...w.att,num])];w.gcol=null;w.msg='';render()}
 Object.assign(ACT,{wgadd:v=>{const w=gState();const gp=rosterOfTeam(w.gt).players.find(p=>p.num===v);if(!gp)return;
     if(R.players.some(p=>p.num===gp.num)){w.gcol=gp.num;return render()}guestAdd(gp,gp.num)},

@@ -496,3 +496,9 @@ details.help>summary .htitle{font:700 1.2rem/1.2 var(--display);letter-spacing:.
 .trt th,.trt td{padding:5px 4px}
 .gfold summary .label{margin:0}.att .ochip,.rrow .ochip{white-space:nowrap}
 .skp{display:flex;flex-wrap:wrap;gap:4px 14px}.skc{min-height:0}
+/* obrana: fotka hráče přes celou dlaždici, číslo a jméno dole na ztmaveném pruhu */
+.dpos.ph,.dpos.sm.ph{padding:0;justify-content:flex-end;background-color:var(--tile);background-size:cover;background-position:center 30%;background-repeat:no-repeat}
+.dpos.ph b{position:absolute;top:4cqw;left:4cqw;width:auto;height:auto;padding:1cqw 6cqw;font-size:16cqw;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.dpos.ph .cap{width:100%;display:flex;flex-direction:column;align-items:center;line-height:1;padding:10cqw 2cqw 4cqw;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.dpos.ph .cap .dnum{font-size:18cqw;color:#fff;max-width:none}.dpos.ph .cap .dn{font-size:14cqw;color:#fff;max-width:100%}
+.dpos.ph.on{border:3px solid var(--ink);box-shadow:0 0 0 2px var(--pick)}
