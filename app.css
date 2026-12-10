@@ -495,3 +495,4 @@ details.help>summary .htitle{font:700 1.2rem/1.2 var(--display);letter-spacing:.
 .trt td.tred .mini-btn{min-width:30px;min-height:32px;padding:0 4px;margin-left:2px}
 .trt th,.trt td{padding:5px 4px}
 .gfold summary .label{margin:0}.att .ochip,.rrow .ochip{white-space:nowrap}
+.skp{display:flex;flex-wrap:wrap;gap:4px 14px}.skc{min-height:0}

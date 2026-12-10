@@ -214,7 +214,10 @@ function rulesHtml(st,p){const m=pmode(st),l=st.swingLimit??5,ma=st.maxAdvance??
   <label for="${p}inn">Počet směn<input type="number" id="${p}inn" min="1" max="12" value="${st.innings}"></label>
   <label for="${p}maxa">Nejvýš met po odpalu<select id="${p}maxa" class="sel">${[[1,'1 meta (jen 1B)'],[2,'2 mety (do 2B)'],[3,'3 mety (do 3B)'],[4,'bez omezení (i homerun)']].map(([v,t])=>`<option value="${v}" ${ma===v?'selected':''}>${t}</option>`).join('')}</select></label>
   <label for="${p}lim">Bodů na polovinu směny (0 = bez limitu)<input type="number" id="${p}lim" min="0" max="30" inputmode="numeric" value="${st.runLimit??5}"></label>
-  <label for="${p}tlim">Časový limit v minutách (0 = bez limitu)<input type="number" id="${p}tlim" min="0" max="180" inputmode="numeric" value="${st.timeLimit||0}"></label></div>
+  <label for="${p}tlim">Časový limit v minutách (0 = bez limitu)<input type="number" id="${p}tlim" min="0" max="180" inputmode="numeric" value="${st.timeLimit||0}"></label>
+  <label for="${p}fn">Hráčů v poli (0 = všichni)<input type="number" id="${p}fn" min="0" max="15" inputmode="numeric" value="${st.fieldN||0}"></label></div>
+  <div class="label">Neobsazené pozice</div><div class="skp">${['1','2','3','4','5','6','7','8','9'].map(q=>{const tee=q==='2'&&pmode(st)==='tee';return `<label class="radio skc" for="${p}sk${q}" title="${esc(POSN[q])}"><input type="checkbox" id="${p}sk${q}" ${tee||(st.skip||[]).includes(q)?'checked':''} ${tee?'disabled':''}> ${DFL[q]}</label>`}).join('')}</div>
+  <p class="next" style="margin:0">Zaškrtnuté pozice zůstanou v obraně prázdné${pmode(st)==='tee'?' (catcher se u tee nehraje)':''}. Při omezení počtu hráčů v poli jdou ostatní děti na lavičku a „Férově“ je tam střídá. Když je dětí víc než pozic, další hrají jako další zadáci.</p>
   <label class="radio" for="${p}advp"><input type="checkbox" id="${p}advp" ${st.advPanel!==false?'checked':''}> Po odpalu se ptát, kam doběhli běžci</label>
   <p class="next" style="margin:0">Polovina směny končí po 3 autech, nebo po limitu bodů. Teď: ${esc(pitchTxt(st))}.</p>`}
 /* nastaví pravidla do st podle id pole (bez předpony) */
@@ -226,13 +229,18 @@ function ruleSet(st,k,v){const n=(x,lo,hi)=>num(x,lo,hi);
   if(k==='inn'){const x=n(v,1,12);if(x)st.innings=x;return}
   if(k==='maxa'){st.maxAdvance=+v;return}
   if(k==='lim'){const x=n(v,0,30);if(x!=null)st.runLimit=x;return}
-  if(k==='tlim'){const x=n(v,0,180);if(x!=null)st.timeLimit=x;return}}
+  if(k==='tlim'){const x=n(v,0,180);if(x!=null)st.timeLimit=x;return}
+  if(k==='fn'){const x=n(v,0,15);if(x!=null)st.fieldN=x;return true}
+  if(/^sk[1-9]$/.test(k)){const q=k.slice(2),z=new Set(st.skip||[]);if(v)z.add(q);else z.delete(q);st.skip=[...z].sort();return true}}
+/* neobsazené pozice (zaškrtnuté + catcher u tee) a počet dětí v poli */
+const offPos=st=>{st=st||S.settings;const z=new Set((st&&st.skip)||[]);if(pmode(st)==='tee')z.add('2');return z};
+const fieldCap=(n,st)=>{const f=+(((st||S.settings)||{}).fieldN||0);return f>0?Math.min(n,f):n};
 const luT=()=>ui.luSide==='t'?1-ours():ours();
 const lineupCard=()=>`<div class="card form"><div class="tabs" style="align-self:flex-start">${[['o','Náš tým'],['t','Soupeř']].map(([k,l])=>`<button class="${(ui.luSide||'o')===k?'on':''}" data-act="luside" data-v="${k}">${l}</button>`).join('')}</div>
   ${ui.luSide==='t'?'':preCheck()}${lineupEditor(luT())}</div>`;
 /* kontrola před zápasem: pořadí, obrana 1. směny, čísla dresů */
-function preCheck(){const o=ours(),L=S.teams[o].lineup;if(!L.length)return'';const D=((S.def||{})[Math.max(1,S.inning)]||{}),need=Math.min(L.length,noCatch()?8:9),
-    filled=new Set(L.map(n=>D[n]).filter(p=>p&&p!=='B'&&p!=='10'&&!(p==='2'&&noCatch()))).size,nn=L.filter(n=>anon(n)||noNum(n)).length,inn=Math.max(1,S.inning);
+function preCheck(){const o=ours(),L=S.teams[o].lineup;if(!L.length)return'';const D=((S.def||{})[Math.max(1,S.inning)]||{}),OFF=offPos(),need=Math.min(fieldCap(L.length),9-OFF.size),
+    filled=new Set(L.map(n=>D[n]).filter(p=>p&&p!=='B'&&p!=='10'&&!OFF.has(p))).size,nn=L.filter(n=>anon(n)||noNum(n)).length,inn=Math.max(1,S.inning);
   const c=(ok,txt,act)=>`<${act?'button':'span'} class="pck ${ok?'ok':'warn'}"${act?` data-act="dsub" data-v="${act}"`:''}>${ok?'✓':'⚠'} ${txt}</${act?'button':'span'}>`;
   return `<div class="pcheck">${c(L.length>=5,L.length+' v pořadí')}${c(filled>=need,'obrana '+inn+'. směny '+filled+'/'+need,'def')}${nn?c(false,nn+' bez čísla dresu'):''}</div>`}
 const teamSetup=()=>`<details class="card form fold" data-fold="teams" ${foldOpen('teams',false)}><summary><span class="label">Týmy</span><span class="fsum">náš tým: ${ours()?'domácí':'hosté'}</span></summary>
@@ -242,7 +250,7 @@ const teamSetup=()=>`<details class="card form fold" data-fold="teams" ${foldOpe
 /* sbalitelné sekce v Nastavení (stav si telefon pamatuje) */
 const foldOpen=(k,def)=>{const f=PREF.fold||{};return (k in f?f[k]:def)?'open':''};
 function setView(){
-  return `<details class="card form fold" data-fold="rules" ${foldOpen('rules',false)}><summary><span class="label">Pravidla zápasu</span><span class="fsum">${esc(pitchTxt(S.settings))} · ${S.settings.innings} směn${S.settings.timeLimit?' · '+S.settings.timeLimit+' min':''}</span></summary>
+  return `<details class="card form fold" data-fold="rules" ${foldOpen('rules',false)}><summary><span class="label">Pravidla zápasu</span><span class="fsum">${esc(pitchTxt(S.settings))} · ${S.settings.innings} směn${S.settings.timeLimit?' · '+S.settings.timeLimit+' min':''}${S.settings.fieldN?' · v poli '+S.settings.fieldN:''}</span></summary>
   ${rulesHtml(S.settings,'')}
   <button class="solid" data-act="tab" data-v="game">Hotovo, k zápasu</button></details>
   <div class="card form"><div class="label">Nový zápas</div><p style="margin:0" class="next">Smaže všechny zapsané akce. Sestavy a nastavení zůstanou.</p>
@@ -398,12 +406,13 @@ const hasDef2=()=>!!(S.vsTid&&TEAMS.list.some(t=>t.id===S.vsTid)),DEFK=()=>ui.de
 const defL=()=>S.teams[defTeam()].lineup;
 const onSide=(side,fn)=>{const k=ui.defSide;ui.defSide=side;try{return fn()}finally{ui.defSide=k}};
 function defOf(i){const k=DEFK();if(!S[k])S[k]={};if(!S[k][i])S[k][i]={};return S[k][i]}
-function defFill(i){const d=defOf(i),F=['1','2','3','4','5','6','7','8','9'].filter(p=>p!=='2'||!noCatch());defL().forEach((n,k)=>{d[n]=F[k]||'10'})}
+function defFill(i){const d=defOf(i),OFF=offPos(),F=['1','2','3','4','5','6','7','8','9'].filter(p=>!OFF.has(p)),L=defL(),cap=fieldCap(L.length);L.forEach((n,k)=>{d[n]=k<cap?F[k]||'10':'B'})}
 function defRotate(i){const L=defL(),p=defOf(i-1),d=defOf(i);const pos=L.map(n=>p[n]||'B');L.forEach((n,k)=>{d[n]=pos[(k-1+L.length)%L.length]})}
 function defWarn(d){const cnt={};Object.values(d).forEach(p=>{if(p&&p!=='B'&&p!=='10')cnt[p]=(cnt[p]||0)+1});
-  const dup=Object.keys(cnt).filter(p=>cnt[p]>1);const miss=range(9).map(String).filter(p=>!cnt[p]&&!(p==='2'&&noCatch()));const w=[];
+  const dup=Object.keys(cnt).filter(p=>cnt[p]>1);const OFF=offPos(),miss=range(9).map(String).filter(p=>!cnt[p]&&!OFF.has(p)),inF=Object.values(d).filter(p=>p&&p!=='B').length,fN=+(S.settings.fieldN||0);const w=[];
+  if(fN&&inF>fN)w.push('V poli je '+inF+' dětí, nastaveno je nejvýš '+fN+'.');
   if(dup.length)w.push('Dvakrát obsazeno: '+dup.map(p=>POSN[p]).join(', ')+'.');
-  if(miss.length&&miss.length<9&&defL().length>=(noCatch()?8:9))w.push('Neobsazeno: '+miss.map(p=>POSN[p]).join(', ')+'.');
+  if(miss.length&&miss.length<9&&fieldCap(defL().length)>=9-OFF.size)w.push('Neobsazeno: '+miss.map(p=>POSN[p]).join(', ')+'.');
   return w.length?`<div class="msg">${w.join(' ')}</div>`:''}
 function defView(){const L=defL(),n=innCount();let i=ui.defInn||Math.min(S.inning,n);if(i>n)i=n;ui.defInn=i;const d=defOf(i);
   let h=`<div class="card form"><div class="label">Obrana · ${esc(S.teams[defTeam()].name)}</div>${hasDef2()?`<div class="tabs" style="align-self:flex-start">${[['o',ours()],['t',1-ours()]].map(([k,t])=>`<button class="${DEFK()===(k==='t'?'def2':'def')?'on':''}" data-act="defside" data-v="${k}">${esc(S.teams[t].name)}</button>`).join('')}</div>`:''}
@@ -420,18 +429,18 @@ function defNm(num){const t=defTeam(),n=t===ours()?rname(num):'';const f=String(
 function defTile(n){if(!n)return'<span class="dn">–</span>';const t=defTeam(),f=String((t===ours()?rname(n):'')||'').trim().split(/\s+/)[0];
   return anon(n)?`<span class="dn">P${esc(String(n).slice(1))}</span>`:noNum(n)?`<span class="dn">${esc(f||'–')}</span>`:`<span class="dnum">#${esc(n)}</span>${f?`<span class="dn">${esc(f)}</span>`:''}`}
 function defField(d,L){const at={},ex=[],bn=[];L.forEach(n=>{const p=d[n];if(p&&DFL[p])at[p]=n;else if(p==='10')ex.push(n);else bn.push(n)});
-  const pos=Object.keys(DFL).filter(p=>p!=='2'||!noCatch());
+  const OFF=offPos(),pos=Object.keys(DFL).filter(p=>!OFF.has(p)||at[p]);
   const PICK=ui.dpos?dPick(d,L,at):'';
   let h=`<div class="dfield"><svg viewBox="0 0 400 336" preserveAspectRatio="none" aria-hidden="true"><path d="M200 300 L40 150 A226 226 0 0 1 360 150 Z" class="dfan"/><polygon points="200,290 290,205 200,120 110,205" class="din"/></svg>
     ${pos.filter(p=>+p<7).map(p=>`<button class="dpos ${ui.dpos===p?'on':''} ${at[p]?'':'empty'}" style="left:${DFXY[p][0]}%;top:${DFXY[p][1]}%" data-act="dpos" data-v="${p}"><b>${DFL[p]}</b>${defTile(at[p])}</button>`).join('')}
-    ${ofTiles(at,ex)}</div>
+    ${ofTiles(at,ex,OFF)}</div>
     ${PICK}<div class="dmore"><button class="dchip ${ui.dpos==='10'?'on':''}" data-act="dpos" data-v="10"><b>Další zadák</b> ${ex.length?esc(ex.map(defNm).join(', ')):'–'}</button><button class="dchip ${ui.dpos==='B'?'on':''}" data-act="dpos" data-v="B"><b>Lavička / bez pozice</b> ${bn.length?esc(bn.map(defNm).join(', ')):'–'}</button></div>`;
   if(!ui.dpos)h+='<p class="next" style="margin:0">Klepni na pozici na hřišti a pak vyber dítě. Kdo na ní byl, dostane místo vybraného dítěte.</p>';
   return h}
 /* zadní pole: LF, CF, RF a další zadáci rovnoměrně po oblouku (CF uprostřed) */
-function ofTiles(at,ex){const mid=ex.map(n=>['10',n]);mid.splice(Math.floor(mid.length/2),0,['8',at['8']]);const of=[['7',at['7']],...mid,['9',at['9']]],k=of.length,st=k>=5;
+function ofTiles(at,ex,OFF){OFF=OFF||new Set();const sh=p=>!OFF.has(p)||at[p],mid=ex.map(n=>['10',n]);if(sh('8'))mid.splice(Math.floor(mid.length/2),0,['8',at['8']]);const of=[...(sh('7')?[['7',at['7']]]:[]),...mid,...(sh('9')?[['9',at['9']]]:[])],k=of.length,st=k>=5;
   const x0=st?40:66,w=st?320:268;
-  return of.map(([p,n],i)=>{const x=x0+i*w/(k-1),y=1+26*Math.pow((x-200)/(w/2),2);
+  return of.map(([p,n],i)=>{const x=k>1?x0+i*w/(k-1):200,y=1+26*Math.pow((x-200)/(w/2),2);
     return `<button class="dpos ${st?'sm':''} ${ui.dpos===p&&p!=='10'?'on':''} ${n?'':'empty'}" style="left:${(x/4).toFixed(1)}%;top:${(y/3.36).toFixed(1)}%" data-act="dpos" data-v="${p}"><b>${p==='10'?'OF':DFL[p]}</b>${defTile(n)}</button>`}).join('')}
 function dPick(d,L,at){return `<div class="dpick"><div class="label">Kdo bude ${ui.dpos==='B'?'na lavičce':ui.dpos==='10'?'další zadák':'na pozici '+DFL[ui.dpos]}?</div><div class="plist">${L.map(n=>`<button class="pchip pick ${d[n]===ui.dpos?'cur':''}" data-act="dput" data-v="${esc(n)}"><b>${esc(defNm(n))}</b>${d[n]?' <small>'+esc(d[n]==='B'?'lavička':d[n]==='10'?'další zadák':DFL[d[n]]||'')+'</small>':''}</button>`).join('')}${DFL[ui.dpos]&&at[ui.dpos]?`<button class="pchip pick" data-act="dput" data-v="">nikdo</button>`:''}<button class="ghost" data-act="dpos" data-v="">Zavřít</button></div></div>`}
 function defPut(num){const p=ui.dpos,d=defOf(ui.defInn);if(!p)return;snap();
@@ -561,7 +570,7 @@ const ACT={
   bkapply:()=>{const b=ui.bkPending;if(!b||!b.S||!b.S.teams)return;if(b.teams&&Array.isArray(b.teams.list)&&b.teams.list.length&&b.teams.data)return restoreAllTeams(b);S=b.S;if(b.R&&Array.isArray(b.R.players))R=b.R;saveR();saveH(Array.isArray(b.H)?b.H:[]);hist=[];ui.bkPending=null;ui.bkMsg='Záloha obnovena.';commit()},
 };
 const CHG={
-  ...Object.fromEntries(['pmode','cbn','swl','inn','maxa','lim','tlim','advp'].map(k=>[k,(v,el)=>{if(ruleSet(S.settings,k,k==='advp'?!!(el&&el.checked):v))render()}])),
+  ...Object.fromEntries(['pmode','cbn','swl','inn','maxa','lim','tlim','advp','fn',...range(9).map(i=>'sk'+i)].map(k=>[k,(v,el)=>{if(ruleSet(S.settings,k,el&&el.type==='checkbox'?!!el.checked:v))render()}])),
   n0:v=>{if(v.trim())S.teams[0].name=v.trim()},n1:v=>{if(v.trim())S.teams[1].name=v.trim()},
   tn:v=>{const old=R.name||S.teams[ours()].name;R.name=v.trim();saveR();if(R.name)S.teams[ours()].name=R.name;saveTeams();if(R.name&&old&&old!==R.name){const n=renameInHistory(old,R.name);ui.rmsg=n?'Název změněn i u '+n+' '+(n===1?'zápasu':'zápasů')+' v historii.':'';render()}},
   ours:v=>{S.ours=+v;render()},
@@ -1355,7 +1364,7 @@ const HELP=[
 <li><b>Lineup a obrana → Nastavení:</b>
 <ul><li><b>Týmy:</b> který tým je náš a kdo je doma. Domácí a hosty jde prohodit jen před prvním odpalem.</li>
 <li><b>Kdo dnes hraje:</b> odškrtni přítomné děti a dej <b>Sestavit pořadí z přítomných</b>, případně <b>…a vyplnit obranu</b>.</li>
-<li><b>Pravidla zápasu:</b> nadhoz (tee, coachball), nejvýš švihů na pálkaře, počet směn, nejvýš met po odpalu, limit bodů na polovinu směny, časový limit a jestli se po odpalu ptát, kam doběhli běžci.</li></ul></li>
+<li><b>Pravidla zápasu:</b> nadhoz (tee, coachball), nejvýš švihů na pálkaře, počet směn, nejvýš met po odpalu, limit bodů na polovinu směny, časový limit a jestli se po odpalu ptát, kam doběhli běžci. Dál <b>Hráčů v poli</b> (ostatní jdou na lavičku a „Férově“ je tam střídá) a <b>Neobsazené pozice</b>, které zůstanou prázdné.</li></ul></li>
 <li>Nahoře v <b>Lineupu</b> je kontrola před zápasem: ✓ je hotovo, ⚠ ještě něco chybí. Klepnutím na ⚠ se dostaneš tam, kde to opravíš.</li></ul><div class="hshots">${shot('kdohraje','Kdo dnes hraje',720,646)}${shot('pravidla','Pravidla zápasu',720,917)}</div>`],
  ['lineup','Lineup a obrana',`<p>Tři karty <b>Lineup · Obrana · Nastavení</b>. Mezi nimi přepínáš nahoře nebo posunutím prstu vlevo / vpravo.</p>
 <h3>Lineup</h3><ul>
@@ -1509,7 +1518,7 @@ function prepView(){const w=ui.wiz;if(!w)return nextCard();const x=w.x,ps=sorted
   if(w.msg)h+=`<div class="msg">${esc(w.msg)}</div>`;
   h+=`<div class="row">${st!=='go'?'<button class="solid" data-act="wznext">Dál</button>':'<button class="solid" data-act="wzgo">▶ Začít zápas</button>'}${w.step>0?'<button class="ghost" data-act="wzback">Zpět</button>':''}<button class="ghost" data-act="wzcancel">Zrušit</button></div></div>`;
   return h}
-function wizChg(k,el){const w=ui.wiz;if(!w)return;const x=w.x,v=el.value;if(k.startsWith('r-')){const kk=k.slice(2);if(ruleSet(w.set,kk,kk==='advp'?!!el.checked:v))render();return}const reset=()=>{w.att2=null;w.order2=null};if(k==='gt'){w.gt=v;w.gcol=null;return render()}
+function wizChg(k,el){const w=ui.wiz;if(!w)return;const x=w.x,v=el.value;if(k.startsWith('r-')){const kk=k.slice(2);if(ruleSet(w.set,kk,el.type==='checkbox'?!!el.checked:v))render();return}const reset=()=>{w.att2=null;w.order2=null};if(k==='gt'){w.gt=v;w.gcol=null;return render()}
   if(k==='sch'){const y=loadSch().find(z=>z.id===v);w.sch=y?y.id:'';if(y)w.x={...y};reset();return render()}
   if(k==='oppId'){const o=oppById(v);x.oppId=o?o.id:'';if(o){x.vsTid='';x.opp=o.name;const oc=oppComps(o);if(oc.length===1)x.comp=oc[0]}reset();return render()}
   if(k==='vsTid'){const t=TEAMS.list.find(z=>z.id===v&&z.id!==TEAMS.cur);x.vsTid=t?t.id:'';if(t){x.oppId='';x.opp=teamName(t)}reset();return render()}
@@ -1543,10 +1552,10 @@ CHG['pf-theme']=v=>{prefSet('theme',v);render()};CHG['pf-wake']=(v,el)=>{prefSet
 const FAIR_POS=['1','3','6','4','5','2','8','7','9'];
 const isInf=p=>+p>=1&&+p<=6;
 function seasonPos(skipId,G){const c={};(G||gamesChrono()).forEach(g=>{if(g.gameId===skipId||!g.def)return;Object.values(g.def).forEach(d=>Object.entries(d||{}).forEach(([n,p])=>{if(p){(c[n]=c[n]||{})[p]=(c[n][p]||0)+1}}))});return c}
-function fairDef(from){const L=defL(),n=innCount(),K=DEFK();if(!L.length)return;const sea=seasonPos(S.gameId,K==='def2'?loadHFor(S.vsTid):null),FP=noCatch()?FAIR_POS.filter(p=>p!=='2'):FAIR_POS,slots=FP.slice(0,Math.min(L.length,FP.length)).concat(Array(Math.max(0,L.length-FP.length)).fill('10'));
-  for(let i=from;i<=n;i++){const gm={},grp={};for(let k=1;k<i;k++){const d=(S[K]||{})[k]||{};Object.entries(d).forEach(([m,p])=>{if(!p||p==='B')return;(gm[m]=gm[m]||{})[p]=(gm[m][p]||0)+1;const g=grp[m]=grp[m]||{i:0,o:0};isInf(p)?g.i++:g.o++})}
+function fairDef(from){const L=defL(),n=innCount(),K=DEFK();if(!L.length)return;const sea=seasonPos(S.gameId,K==='def2'?loadHFor(S.vsTid):null),OFF=offPos(),FP=FAIR_POS.filter(p=>!OFF.has(p)),cap=fieldCap(L.length),slots=FP.slice(0,Math.min(cap,FP.length)).concat(Array(Math.max(0,cap-FP.length)).fill('10'),Array(L.length-cap).fill('B'));
+  for(let i=from;i<=n;i++){const gm={},grp={};for(let k=1;k<i;k++){const d=(S[K]||{})[k]||{};Object.entries(d).forEach(([m,p])=>{if(!p)return;(gm[m]=gm[m]||{})[p]=(gm[m][p]||0)+1;if(p==='B')return;const g=grp[m]=grp[m]||{i:0,o:0};isInf(p)?g.i++:g.o++})}
     const prev=(S[K]||{})[i-1]||{};
-    const cost=(m,p)=>{const g=grp[m]||{i:0,o:0},s=sea[m]||{};let c=((gm[m]||{})[p]||0)*12+(s[p]||0)+(prev[m]===p?40:0);
+    const cost=(m,p)=>{const g=grp[m]||{i:0,o:0},s=sea[m]||{};if(p==='B')return((gm[m]||{}).B||0)*30+(prev[m]==='B'?80:0)+(s.B||0)*.5+Math.random()*.01;let c=((gm[m]||{})[p]||0)*12+(s[p]||0)+(prev[m]===p?40:0);
       const sIn=Object.keys(s).filter(isInf).reduce((a,q)=>a+s[q],0),sOut=Object.keys(s).filter(q=>!isInf(q)&&q!=='B').reduce((a,q)=>a+s[q],0);
       c+=isInf(p)?6*Math.max(0,g.i-g.o)+.5*Math.max(0,sIn-sOut):6*Math.max(0,g.o-g.i)+.5*Math.max(0,sOut-sIn);return c+Math.random()*.01};
     let best=null,bc=Infinity;
