@@ -249,7 +249,7 @@ function setView(){
   ${ui.confirm?'<div class="row"><button class="solid" style="background:var(--pencil)" data-act="reset">Ano, smazat zápis</button><button class="ghost" data-act="noreset">Zpět</button></div>':'<button class="ghost danger" data-act="askreset">Začít nový zápas</button>'}</div>
   <p class="next" style="margin:0">${SYNC&&SYNC.st==='ok'?'Zápis se ukládá v telefonu a online pro tvůj tým.':'Zápis se ukládá v tomto prohlížeči na tomto zařízení.'} Připojení, zálohu a vzhled najdeš v menu Účet a zálohy.</p>`}
 
-function render(){applyTheme();if(document.body&&document.body.classList)document.body.classList.toggle('in',ROLE==='scorer');if(ROLE==='login'){if(HELPQ){HELPQ=false;ui.guestHelp=true}renderLogin();return}if(ROLE==='scorer'&&HELPQ){HELPQ=false;ui.tab='help'}if(ROLE!=='scorer'){renderParent();return}setSub('');
+function render(){applyTheme();if(document.body&&document.body.classList)document.body.classList.toggle('in',ROLE==='scorer');if(ROLE==='login'){if(HELPQ){HELPQ=false;ui.guestHelp=true}renderLogin();return}if(ROLE==='scorer'&&HELPQ){HELPQ=false;ui.tab='help'}if(ROLE!=='scorer'){renderParent();return}if(compsMig())return;setSub('');
   document.getElementById('tabs').innerHTML=navHtml();document.getElementById('view').innerHTML=(VIEWS[ui.tab]||VIEWS.game)();if(RO())roMark();menuFit();wakeSync()}
 /* trenér „jen sleduje“: vidí vše, mění jen obranu, pořadí na pálce a střídání (+ prohlížení, exporty, odhlášení) */
 const RO_ACT=new Set(('tab menu look ghelp moon dsub luside pdn dpos dput sheet lsheet definn defside defrot deffill defclear deffair padd rall radd prem pup psub psubno psubpick psubgo anon pren renno rengo '+
@@ -682,7 +682,7 @@ function attLineup(withDef){if(S.pas.some(r=>r.t===ours())){ui.attMsg='Pořadí 
 const SKEY='tball-schedule-v1',OKEY='tball-opp-v1';
 const GTYPES=['Scrimmage','Friendly','Přebor','Turnaj','Pohár'],COMP_TYPES=['Přebor','Turnaj','Pohár'],FRIEND_TYPES=['Scrimmage','Friendly'],COMPS=[];
 /* soutěže: upravitelný seznam, společný pro všechny týmy; online jako opponents/_comps */
-const CKEY='tball-comps-v1',COMPS_DEF=['Baseball U9','Softball U10'];
+const CKEY='tball-comps-v1',COMPS_DEF=['Baseball U7','Softball U8'];
 function compsLoad(){const c=store.get(CKEY,null);COMPS.splice(0,COMPS.length,...(c&&Array.isArray(c.list)?c.list:COMPS_DEF))}
 compsLoad();
 const compsSave=list=>{store.set(CKEY,{ts:Date.now(),list});compsLoad()};
@@ -781,6 +781,9 @@ function compRename(i,neu){const old=COMPS[i];neu=(neu||'').trim();if(old==null|
   if(S.meta&&S.meta.comp===old){S.meta.comp=neu;save()}
   const L=loadOpp();let co=false;L.forEach(o=>{if((o.comps||[]).includes(old)){o.comps=o.comps.map(c=>c===old?neu:c);o.ts=Date.now();co=true}});if(co)saveOpp(L);
   if(ui.fComp===old)ui.fComp=neu;ui.cmpMsg='Přejmenováno na „'+neu+'“'+(n?', i u '+n+' '+(n===1?'odehraného zápasu':'odehraných zápasů'):'')+'.';render()}
+/* jednorázově: staré výchozí soutěže U9/U10 -> U7/U8 (i v historii, rozpisu, u soupeřů) */
+function compsMig(){if(RO()||!TEAMS.list||!TEAMS.list.length)return false;const M=[['Baseball U9','Baseball U7'],['Softball U10','Softball U8']];let d=false;
+  M.forEach(([o,n])=>{const i=COMPS.indexOf(o);if(i>=0&&!COMPS.includes(n)){compRename(i,n);d=true}});if(d)ui.cmpMsg=null;return d}
 Object.assign(ACT,{cmpadd:()=>{const f=document.getElementById('cmp-new'),v=(f&&f.value||'').trim();if(!v){ui.cmpMsg='Napiš název soutěže.';return render()}
     if(COMPS.some(c=>c.toLowerCase()===v.toLowerCase())){ui.cmpMsg='Taková soutěž už v seznamu je.';return render()}compsSave([...COMPS,v]);ui.cmpMsg='Přidáno: '+v+'.';render()},
   cmpdel:v=>{ui.cmpDel=v===''||v==null?null:+v;render()},
@@ -1398,7 +1401,7 @@ const HELP=[
  ['set','Účet a zálohy',`<ul>
 <li><b>Přístup:</b> kdo je přihlášený a odhlášení.</li>
 <li><b>Aplikace v tomto telefonu:</b> vzhled, nenechat obrazovku během zápasu zhasnout, krátká vibrace po každém zápisu.</li>
-<li><b>Soutěže:</b> seznam soutěží (např. Baseball U9) pro rozpis, turnaje, soupeře a filtr statistik. Přidáš, přejmenuješ nebo smažeš. Přejmenování se propíše i do odehraných zápasů.</li><li><b>Záloha</b> do souboru a obnovení. <b>Přenos týmu na jiné zařízení</b> přenese soupisku, název a pravidla.</li>
+<li><b>Soutěže:</b> seznam soutěží (např. Baseball U7) pro rozpis, turnaje, soupeře a filtr statistik. Přidáš, přejmenuješ nebo smažeš. Přejmenování se propíše i do odehraných zápasů.</li><li><b>Záloha</b> do souboru a obnovení. <b>Přenos týmu na jiné zařízení</b> přenese soupisku, název a pravidla.</li>
 <li><b>Zálohy online:</b> každý týden se uloží sama, drží se posledních 8. Když se něco smaže omylem, jde se k ní vrátit.</li>
 <li><b>Vymazat statistiky</b> smaže historii zápasů na všech telefonech a nejde vrátit. Nejdřív si ulož zálohu.</li></ul><div class="hshots">${shot('aplikace','Aplikace v tomto telefonu',720,481)}</div>`],
  ['admin','Pro správce',`<ul>
