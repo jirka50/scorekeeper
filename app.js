@@ -596,6 +596,7 @@ document.addEventListener('change',e=>{const el=e.target,id=el.id||'';if(RO()&&!
   if(id.startsWith('wa-')){const w=ui.wiz,n=id.slice(3);if(w)w.att=el.checked?[...new Set([...w.att,n])]:w.att.filter(x=>x!==n);return render()}
   if(id.startsWith('cmp-')&&id!=='cmp-new'){if(!RO())compRename(+id.slice(4),el.value);return}
   if(id.startsWith('tr-')){const tf=tfDef();tf[id.slice(3)]=el.value;if(id==='tr-n')render();return}
+  if(id==='ga-gt'){const g=gState();g.gt=el.value;g.gcol=null;return render()}
   if(id.startsWith('att-')){const n=id.slice(4),a=attList();S.att=el.checked?[...new Set([...a,n])]:a.filter(x=>x!==n);save();return render()}
   const f=CHG[id];if(f){f(el.value,el);save()}});
 
@@ -683,11 +684,11 @@ function recapExtra(){let s='';const fo=flyouts(S),fk=Object.keys(fo.by);if(fk.l
 
 /* ----- docházka ----- */
 const attList=()=>Array.isArray(S.att)?S.att:sortedRoster().filter(p=>!p.host).map(p=>p.num);
-function attendCard(){const ps=sortedRoster();if(!ps.length)return'';const a=attList();
+function attendCard(){const ps=sortedRoster();if(!ps.length&&!guestBlock(gState()))return'';const a=attList();
   return `<details class="card form fold" data-fold="att" ${foldOpen('att',true)}><summary><span class="label">Kdo dnes hraje</span><span class="fsum">${a.filter(n=>ps.some(p=>p.num===n)).length} z ${ps.length}</span></summary>
-  <div class="attl">${ps.map(p=>`<label class="radio att" for="att-${esc(p.num)}"><input type="checkbox" id="att-${esc(p.num)}" ${a.includes(p.num)?'checked':''}> <b>${esc(numTxt(p.num))}</b> ${esc(dn(p))}</label>`).join('')}</div>
+  <div class="attl">${ps.map(p=>`<label class="radio att" for="att-${esc(p.num)}"><input type="checkbox" id="att-${esc(p.num)}" ${a.includes(p.num)?'checked':''}> <b>${esc(numTxt(p.num))}</b> ${esc(dn(p))}${hostChip(p)}</label>`).join('')}</div>
   <div class="row"><button class="solid" data-act="attlineup">Sestavit pořadí z přítomných</button><button class="ghost" data-act="attdef">…a vyplnit obranu</button></div>
-  <p class="next" style="margin:0">V U7 hraje 5–9 dětí, víc jen po dohodě trenérů.</p>${ui.attMsg?`<div class="next">${esc(ui.attMsg)}</div>`:''}</details>`}
+  <p class="next" style="margin:0">V U7 hraje 5–9 dětí, víc jen po dohodě trenérů.</p>${RO()?'':guestBlock(gState())}${gState().msg?`<div class="msg">${esc(gState().msg)}</div>`:''}${ui.attMsg?`<div class="next">${esc(ui.attMsg)}</div>`:''}</details>`}
 function attLineup(withDef){if(S.pas.some(r=>r.t===ours())){ui.attMsg='Pořadí z přítomných jde sestavit jen před prvním odpalem našeho týmu. Během zápasu použij střídání (⇄ v Nastavení).';return render()}const a=attList(),L=sortedRoster().map(p=>p.num).filter(n=>a.includes(n));if(!L.length){ui.attMsg='Nikdo není zaškrtnutý.';return render()}
   const o=ours();snap();S.teams[o].lineup=L;S.bat[o]=0;S.subs=(S.subs||[]).filter(x=>x.t!==o);if(withDef)defFill(1);S.example=false;
   ui.attMsg='Pořadí: '+L.map(n=>'#'+n).join(', ')+(withDef?'. Obrana 1. směny je vyplněná.':'.');commit()}
@@ -1365,7 +1366,7 @@ const HELP=[
  ['prep','Příprava zápasu',`<ul>
 <li><b>Rozpis a výsledky → Přidat do rozpisu:</b> datum, čas, soupeř, hřiště, doma / venku a typ zápasu. U zápasu pak klepni na <b>Začít</b>.</li>
 <li>Bez rozpisu stačí v Zápisu <b>▶ Připravit zápas</b>. Průvodce projde, kdo přišel, pálkařské pořadí a obranu.</li>
-<li><b>Hráči z jiného týmu:</b> v kroku <b>Kdo přišel</b> rozbal <b>+ Hráči z jiného týmu</b> a klepni na dítě, např. ze soupisky U6. Přidá se do soupisky s označením <b>host</b> a do dalších zápasů se sám nezaškrtává. Když má stejné číslo jako někdo z tvého týmu, zadáš mu pro tento tým jiné.</li>
+<li><b>Hráči z jiného týmu:</b> v kroku <b>Kdo přišel</b> (nebo v Nastavení → <b>Kdo dnes hraje</b>) rozbal <b>+ Hráči z jiného týmu</b> a klepni na dítě, např. ze soupisky U6. Přidá se do soupisky s označením <b>host</b> a do dalších zápasů se sám nezaškrtává. Když má stejné číslo jako někdo z tvého týmu, zadáš mu pro tento tým jiné.</li>
 <li><b>Lineup a obrana → Nastavení:</b>
 <ul><li><b>Týmy:</b> který tým je náš a kdo je doma. Domácí a hosty jde prohodit jen před prvním odpalem.</li>
 <li><b>Kdo dnes hraje:</b> odškrtni přítomné děti a dej <b>Sestavit pořadí z přítomných</b>, případně <b>…a vyplnit obranu</b>.</li>
@@ -1474,21 +1475,23 @@ const attList2=(ps,on,pre)=>`<div class="attl">${ps.map(p=>`<label class="radio 
 const hostName=p=>{const t=p&&p.host&&TEAMS.list.find(x=>x.id===p.host);return t?teamName(t):'jiný tým'};
 const hostChip=p=>p&&p.host?` <span class="ochip">host · ${esc(hostName(p))}</span>`:'';
 const isHostIn=(gp,tid)=>R.players.some(p=>p.host===tid&&(p.hnum??p.num)===gp.num&&(p.name||'')===(gp.name||''));
-function guestBlock(w){const others=TEAMS.list.filter(t=>t.id!==TEAMS.cur&&(rosterOfTeam(t.id).players||[]).length);if(!others.length)return'';
+/* stav výběru hostů: průvodce přípravou (ui.wiz), jinak karta Kdo dnes hraje (ui.ga) */
+const gState=()=>ui.tab==='prep'&&ui.wiz?ui.wiz:(ui.ga=ui.ga||{});
+function guestBlock(w){const inWiz=w===ui.wiz;const others=TEAMS.list.filter(t=>t.id!==TEAMS.cur&&(rosterOfTeam(t.id).players||[]).length);if(!others.length)return'';
   if(!others.some(t=>t.id===w.gt))w.gt=others[0].id;const ps=sortPl(rosterOfTeam(w.gt).players).filter(p=>!isHostIn(p,w.gt));
-  return `<details class="fold gfold" data-fold="wz-guest" ${foldOpen('wz-guest',false)}><summary><span class="label">+ Hráči z jiného týmu</span></summary>
-  ${others.length>1?`<label for="wz-gt">Tým<select id="wz-gt" class="sel">${others.map(t=>`<option value="${esc(t.id)}" ${t.id===w.gt?'selected':''}>${esc(teamName(t))}</option>`).join('')}</select></label>`:`<div class="next">Soupiska ${esc(teamName(others[0]))}</div>`}
+  return `<details class="fold gfold" data-fold="${inWiz?'wz':'att'}-guest" ${foldOpen((inWiz?'wz':'att')+'-guest',false)}><summary><span class="label">+ Hráči z jiného týmu</span></summary>
+  ${others.length>1?`<label for="${inWiz?'wz':'ga'}-gt">Tým<select id="${inWiz?'wz':'ga'}-gt" class="sel">${others.map(t=>`<option value="${esc(t.id)}" ${t.id===w.gt?'selected':''}>${esc(teamName(t))}</option>`).join('')}</select></label>`:`<div class="next">Soupiska ${esc(teamName(others[0]))}</div>`}
   ${ps.length?`<div class="plist">${ps.map(p=>`<button class="pchip" data-act="wgadd" data-v="${esc(p.num)}">+ ${esc(numTxt(p.num))} ${esc(dn(p))}</button>`).join('')}</div>`:'<div class="next">Všichni hráči tohoto týmu už jsou v zápase.</div>'}
   ${w.gcol!=null?(()=>{const gp=rosterOfTeam(w.gt).players.find(p=>p.num===w.gcol),cl=R.players.find(p=>p.num===w.gcol);return gp?`<div class="next">Číslo ${esc(numTxt(gp.num))} už má ${esc(dn(cl)||'hráč z této soupisky')}. Zadej jiné číslo pro ${esc(dn(gp))}:</div>
   <div class="addrow"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" id="wgnum" placeholder="Č." aria-label="Číslo pro tento zápas" style="max-width:76px"><button class="solid" data-act="wgaddn">Přidat</button><button class="ghost" data-act="wgcan">Zrušit</button></div>`:''})():''}
   <p class="next" style="margin:0">Hostující hráč se přidá do soupisky s označením „host“ a do dalších zápasů se sám nezaškrtává. Ze soupisky ho kdykoli odebereš křížkem.</p></details>`}
-function guestAdd(gp,num){const w=ui.wiz;if(!w||!gp)return;const p={num,name:gp.name||'',host:w.gt};if(gp.nick)p.nick=gp.nick;if(num!==gp.num)p.hnum=gp.num;
-  R.players.push(p);saveR();w.att=[...new Set([...w.att,num])];w.gcol=null;w.msg='';render()}
-Object.assign(ACT,{wgadd:v=>{const w=ui.wiz;if(!w)return;const gp=rosterOfTeam(w.gt).players.find(p=>p.num===v);if(!gp)return;
+function guestAdd(gp,num){const w=gState();if(!gp)return;const p={num,name:gp.name||'',host:w.gt};if(gp.nick)p.nick=gp.nick;if(num!==gp.num)p.hnum=gp.num;
+  const a=w===ui.wiz?null:attList();R.players.push(p);saveR();if(a){S.att=[...new Set([...a,num])];save()}else w.att=[...new Set([...w.att,num])];w.gcol=null;w.msg='';render()}
+Object.assign(ACT,{wgadd:v=>{const w=gState();const gp=rosterOfTeam(w.gt).players.find(p=>p.num===v);if(!gp)return;
     if(R.players.some(p=>p.num===gp.num)){w.gcol=gp.num;return render()}guestAdd(gp,gp.num)},
-  wgaddn:()=>{const w=ui.wiz;if(!w)return;const gp=rosterOfTeam(w.gt).players.find(p=>p.num===w.gcol),f=document.getElementById('wgnum'),n=jersey(f&&f.value);
+  wgaddn:()=>{const w=gState();const gp=rosterOfTeam(w.gt).players.find(p=>p.num===w.gcol),f=document.getElementById('wgnum'),n=jersey(f&&f.value);
     if(!n){w.msg='Zadej číslo (1–3 číslice).';return render()}if(R.players.some(p=>p.num===n)){w.msg='Číslo '+n+' už v soupisce je.';return render()}guestAdd(gp,n)},
-  wgcan:()=>{if(ui.wiz){ui.wiz.gcol=null;ui.wiz.msg=''}render()}});
+  wgcan:()=>{const w=gState();w.gcol=null;w.msg='';render()}});
 function prepView(){const w=ui.wiz;if(!w)return nextCard();const x=w.x,ps=sortedRoster(),steps=wzSteps(w);if(w.step>=steps.length)w.step=steps.length-1;const st=steps[w.step],me=R.name||S.teams[ours()].name;
   let h=`<div class="card form wiz"><div class="label">Příprava zápasu · ${w.step+1}/${steps.length} · ${WZ_L[st]}</div><div class="wiz-steps">${steps.map((s,i)=>`<span class="${i<=w.step?'on':''}"></span>`).join('')}</div>`;
   if(st==='opp'){const L=loadOpp().slice().sort((a,b)=>a.name.localeCompare(b.name,'cs')),sch=loadSch().filter(y=>!y.played).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))),others=TEAMS.list.filter(t=>t.id!==TEAMS.cur);
