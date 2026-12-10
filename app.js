@@ -216,8 +216,8 @@ function rulesHtml(st,p){const m=pmode(st),l=st.swingLimit??5,ma=st.maxAdvance??
   <label for="${p}lim">Bodů na polovinu směny (0 = bez limitu)<input type="number" id="${p}lim" min="0" max="30" inputmode="numeric" value="${st.runLimit??5}"></label>
   <label for="${p}tlim">Časový limit v minutách (0 = bez limitu)<input type="number" id="${p}tlim" min="0" max="180" inputmode="numeric" value="${st.timeLimit||0}"></label>
   <label for="${p}fn">Hráčů v poli (0 = všichni)<input type="number" id="${p}fn" min="0" max="15" inputmode="numeric" value="${st.fieldN||0}"></label></div>
-  <div class="label">Neobsazené pozice</div><div class="skp">${['1','2','3','4','5','6','7','8','9'].map(q=>{const tee=q==='2'&&pmode(st)==='tee';return `<label class="radio skc" for="${p}sk${q}" title="${esc(POSN[q])}"><input type="checkbox" id="${p}sk${q}" ${tee||(st.skip||[]).includes(q)?'checked':''} ${tee?'disabled':''}> ${DFL[q]}</label>`}).join('')}</div>
-  <p class="next" style="margin:0">Zaškrtnuté pozice zůstanou v obraně prázdné${pmode(st)==='tee'?' (catcher se u tee nehraje)':''}. Při omezení počtu hráčů v poli jdou ostatní děti na lavičku a „Férově“ je tam střídá. Když je dětí víc než pozic, další hrají jako další zadáci.</p>
+  <div class="label">Neobsazené pozice</div><div class="skp">${['1','2','3','4','5','6','7','8','9'].map(q=>{const on=q==='2'&&pmode(st)==='tee'?!st.teeCatch:(st.skip||[]).includes(q);return `<label class="radio skc" for="${p}sk${q}" title="${esc(POSN[q])}"><input type="checkbox" id="${p}sk${q}" ${on?'checked':''}> ${DFL[q]}</label>`}).join('')}</div>
+  <p class="next" style="margin:0">Zaškrtnuté pozice zůstanou v obraně prázdné${pmode(st)==='tee'?'. U tee je catcher předvyplněný jako neobsazený, odškrtnutím ho do obrany zařadíš':''}. Při omezení počtu hráčů v poli jdou ostatní děti na lavičku a „Férově“ je tam střídá. Když je dětí víc než pozic, další hrají jako další zadáci.</p>
   <label class="radio" for="${p}advp"><input type="checkbox" id="${p}advp" ${st.advPanel!==false?'checked':''}> Po odpalu se ptát, kam doběhli běžci</label>
   <p class="next" style="margin:0">Polovina směny končí po 3 autech, nebo po limitu bodů. Teď: ${esc(pitchTxt(st))}.</p>`}
 /* nastaví pravidla do st podle id pole (bez předpony) */
@@ -231,9 +231,10 @@ function ruleSet(st,k,v){const n=(x,lo,hi)=>num(x,lo,hi);
   if(k==='lim'){const x=n(v,0,30);if(x!=null)st.runLimit=x;return}
   if(k==='tlim'){const x=n(v,0,180);if(x!=null)st.timeLimit=x;return}
   if(k==='fn'){const x=n(v,0,15);if(x!=null)st.fieldN=x;return true}
+  if(k==='sk2'&&pmode(st)==='tee'){st.teeCatch=!v;return true}
   if(/^sk[1-9]$/.test(k)){const q=k.slice(2),z=new Set(st.skip||[]);if(v)z.add(q);else z.delete(q);st.skip=[...z].sort();return true}}
 /* neobsazené pozice (zaškrtnuté + catcher u tee) a počet dětí v poli */
-const offPos=st=>{st=st||S.settings;const z=new Set((st&&st.skip)||[]);if(pmode(st)==='tee')z.add('2');return z};
+const offPos=st=>{st=st||S.settings;const z=new Set((st&&st.skip)||[]);if(pmode(st)==='tee'&&!st.teeCatch)z.add('2');return z};
 const fieldCap=(n,st)=>{const f=+(((st||S.settings)||{}).fieldN||0);return f>0?Math.min(n,f):n};
 const luT=()=>ui.luSide==='t'?1-ours():ours();
 const lineupCard=()=>`<div class="card form"><div class="tabs" style="align-self:flex-start">${[['o','Náš tým'],['t','Soupeř']].map(([k,l])=>`<button class="${(ui.luSide||'o')===k?'on':''}" data-act="luside" data-v="${k}">${l}</button>`).join('')}</div>
@@ -397,7 +398,7 @@ setInterval(()=>{const el=document.getElementById('clk');if(!el)return;const c=c
 const POSN={...POS,10:'další zadák',B:'lavička'};
 const POS_ORDER=['1','2','3','4','5','6','7','8','9','10','B'];
 /* odpal jen z tee: catcher není, místo něj hraje další zadák */
-function noCatch(){return !!(S&&S.settings)&&pmode()==='tee'}
+function noCatch(){return !!(S&&S.settings)&&pmode()==='tee'&&!S.settings.teeCatch}
 function posOrder(){return noCatch()?POS_ORDER.filter(p=>p!=='2'):POS_ORDER}
 function teeFix(){try{if(!noCatch())return;['def','def2'].forEach(k=>Object.values(S[k]||{}).forEach(d=>{if(d)Object.keys(d).forEach(n=>{if(d[n]==='2')d[n]='10'})}))}catch(e){}}
 const posTxt=p=>p==='B'?'Lavička':p==='10'?'Další zadák':p+' · '+POSN[p];
@@ -1375,7 +1376,7 @@ const HELP=[
 <h3>Obrana</h3><ul>
 <li>Nahoře vyber směnu. Klepni na pozici na hřišti a pod hřištěm vyber dítě. Kdo na pozici byl, dostane místo vybraného dítěte.</li>
 <li><b>Férově od 1. směny</b> rozdělí pozice na tuto a další směny: nikdo nehraje stejné místo dvakrát po sobě, každý se vystřídá ve vnitřním i vnějším poli a bere se ohled na celou sezónu. <b>Podle pořadí</b> posune každého na pozici hráče před ním. <b>Vymazat</b> obranu směny vyprázdní.</li>
-<li>Při víc než 9 dětech jde další dítě jako <b>další zadák</b> do zadního pole. V režimu tee se catcher nehraje a místo něj je další zadák.</li>
+<li>Při víc než 9 dětech jde další dítě jako <b>další zadák</b> do zadního pole. V režimu tee se catcher standardně nehraje a místo něj je další zadák. Když ho chceš, odškrtni C v Pravidlech zápasu → Neobsazené pozice.</li>
 <li><b>Upravit seznamem</b> nabídne pozice jako seznam u každého dítěte.</li>
 <li><b>Herní čas</b> dole ukazuje, kolikrát kdo pálil a kolik směn hrál ve vnitřním a vnějším poli nebo na lavičce. Červeně je, kdo je pozadu.</li></ul><div class="hshots">${shot('obrana','Obrana: klepni na pozici a vyber dítě',720,1751)}</div>`],
  ['game','Zápis zápasu',`<ul>
