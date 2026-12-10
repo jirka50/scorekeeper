@@ -216,6 +216,7 @@ function rulesHtml(st,p){const m=pmode(st),l=st.swingLimit??5,ma=st.maxAdvance??
   <label for="${p}lim">Bodů na polovinu směny (0 = bez limitu)<input type="number" id="${p}lim" min="0" max="30" inputmode="numeric" value="${st.runLimit??5}"></label>
   <label for="${p}tlim">Časový limit v minutách (0 = bez limitu)<input type="number" id="${p}tlim" min="0" max="180" inputmode="numeric" value="${st.timeLimit||0}"></label>
   <label for="${p}fn">Hráčů v poli (0 = všichni)<input type="number" id="${p}fn" min="0" max="15" inputmode="numeric" value="${st.fieldN||0}"></label></div>
+  ${m==='tee'?`<label class="radio" for="${p}tcat"><input type="checkbox" id="${p}tcat" ${st.teeCatch?'checked':''}> Hrát s catcherem i při odpalu z tee</label>`:''}
   <div class="label">Neobsazené pozice</div><div class="skp">${['1','2','3','4','5','6','7','8','9'].map(q=>{const on=q==='2'&&pmode(st)==='tee'?!st.teeCatch:(st.skip||[]).includes(q);return `<label class="radio skc" for="${p}sk${q}" title="${esc(POSN[q])}"><input type="checkbox" id="${p}sk${q}" ${on?'checked':''}> ${DFL[q]}</label>`}).join('')}</div>
   <p class="next" style="margin:0">Zaškrtnuté pozice zůstanou v obraně prázdné${pmode(st)==='tee'?'. U tee je catcher předvyplněný jako neobsazený, odškrtnutím ho do obrany zařadíš':''}. Při omezení počtu hráčů v poli jdou ostatní děti na lavičku a „Férově“ je tam střídá. Když je dětí víc než pozic, další hrají jako další zadáci.</p>
   <label class="radio" for="${p}advp"><input type="checkbox" id="${p}advp" ${st.advPanel!==false?'checked':''}> Po odpalu se ptát, kam doběhli běžci</label>
@@ -231,6 +232,7 @@ function ruleSet(st,k,v){const n=(x,lo,hi)=>num(x,lo,hi);
   if(k==='lim'){const x=n(v,0,30);if(x!=null)st.runLimit=x;return}
   if(k==='tlim'){const x=n(v,0,180);if(x!=null)st.timeLimit=x;return}
   if(k==='fn'){const x=n(v,0,15);if(x!=null)st.fieldN=x;return true}
+  if(k==='tcat'){st.teeCatch=!!v;return true}
   if(k==='sk2'&&pmode(st)==='tee'){st.teeCatch=!v;return true}
   if(/^sk[1-9]$/.test(k)){const q=k.slice(2),z=new Set(st.skip||[]);if(v)z.add(q);else z.delete(q);st.skip=[...z].sort();return true}}
 /* neobsazené pozice (zaškrtnuté + catcher u tee) a počet dětí v poli */
@@ -398,6 +400,8 @@ setInterval(()=>{const el=document.getElementById('clk');if(!el)return;const c=c
 const POSN={...POS,10:'další zadák',B:'lavička'};
 const POS_ORDER=['1','2','3','4','5','6','7','8','9','10','B'];
 /* odpal jen z tee: catcher není, místo něj hraje další zadák */
+function defRefit(was){if(started()||S.example)return;const now=[...offPos()].sort().join()+'|'+fieldCap(99);if(now===was)return;
+  [['o',ours()],...(hasDef2()?[['t',1-ours()]]:[])].forEach(([k,t])=>{if(S.teams[t].lineup.length&&(S[k==='t'?'def2':'def']||{})[1])onSide(k,()=>fairDef(1))})}
 function noCatch(){return !!(S&&S.settings)&&pmode()==='tee'&&!S.settings.teeCatch}
 function posOrder(){return noCatch()?POS_ORDER.filter(p=>p!=='2'):POS_ORDER}
 function teeFix(){try{if(!noCatch())return;['def','def2'].forEach(k=>Object.values(S[k]||{}).forEach(d=>{if(d)Object.keys(d).forEach(n=>{if(d[n]==='2')d[n]='10'})}))}catch(e){}}
@@ -571,7 +575,7 @@ const ACT={
   bkapply:()=>{const b=ui.bkPending;if(!b||!b.S||!b.S.teams)return;if(b.teams&&Array.isArray(b.teams.list)&&b.teams.list.length&&b.teams.data)return restoreAllTeams(b);S=b.S;if(b.R&&Array.isArray(b.R.players))R=b.R;saveR();saveH(Array.isArray(b.H)?b.H:[]);hist=[];ui.bkPending=null;ui.bkMsg='Záloha obnovena.';commit()},
 };
 const CHG={
-  ...Object.fromEntries(['pmode','cbn','swl','inn','maxa','lim','tlim','advp','fn',...range(9).map(i=>'sk'+i)].map(k=>[k,(v,el)=>{if(ruleSet(S.settings,k,el&&el.type==='checkbox'?!!el.checked:v))render()}])),
+  ...Object.fromEntries(['pmode','cbn','swl','inn','maxa','lim','tlim','advp','fn','tcat',...range(9).map(i=>'sk'+i)].map(k=>[k,(v,el)=>{const was=[...offPos()].sort().join()+'|'+fieldCap(99);if(ruleSet(S.settings,k,el&&el.type==='checkbox'?!!el.checked:v)){defRefit(was);render()}}])),
   n0:v=>{if(v.trim())S.teams[0].name=v.trim()},n1:v=>{if(v.trim())S.teams[1].name=v.trim()},
   tn:v=>{const old=R.name||S.teams[ours()].name;R.name=v.trim();saveR();if(R.name)S.teams[ours()].name=R.name;saveTeams();if(R.name&&old&&old!==R.name){const n=renameInHistory(old,R.name);ui.rmsg=n?'Název změněn i u '+n+' '+(n===1?'zápasu':'zápasů')+' v historii.':'';render()}},
   ours:v=>{S.ours=+v;render()},
